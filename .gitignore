@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+data/
+checkpoints/*/*
+!checkpoints/q500_main/best.pt
+!checkpoints/q500_main/cells.json
+smoke_overnight/
+*.log
+*.pid
