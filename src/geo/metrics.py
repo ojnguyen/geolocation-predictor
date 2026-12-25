@@ -1,17 +1,27 @@
-"""Geographic evaluation metrics (owner: Jack).
+"""Distance and accuracy metrics
+Answers "how far was each guess from the true location?"
 
-Distance metrics are intentionally independent of the model so they can be used for
-models, baselines, and saved prediction CSVs alike.
+Used by:
+    src/geo/losses.py      penalizes far-away guesses during training
+    src/geo/train.py       scores the model after every epoch
+    scripts/evaluate.py    calculates the final test scores
+    scripts/baselines.py   scores the baseline strategies
+    demo/                  scores a guess against a location the user enters
 """
 import numpy as np
 import torch
 
+MAX_GEOSCORE = 5000
+GEOSCORE_SCALE_KM = 1492.7
 EARTH_RADIUS_KM = 6371.0
 THRESHOLDS_KM = (1, 25, 200, 750, 2500)
 
 
 def haversine_torch(lat1, lon1, lat2, lon2):
-    """Great-circle distance in km. Inputs are tensors containing degrees."""
+    """[PYTORCH] Returns the distance in km between two points on Earth.
+    
+    Used in the loss due to gradient-calculating abilities.
+    """
     lat1, lon1, lat2, lon2 = map(torch.deg2rad, (lat1, lon1, lat2, lon2))
     a = (
         torch.sin((lat2 - lat1) / 2) ** 2
@@ -21,7 +31,10 @@ def haversine_torch(lat1, lon1, lat2, lon2):
 
 
 def haversine_np(lat1, lon1, lat2, lon2):
-    """Great-circle distance in km. Inputs are array-like degrees."""
+    """[NUMPY] Returns the distance in km between two points on Earth.
+    
+    Used everywhere outside of training.
+    """
     lat1, lon1, lat2, lon2 = map(np.radians, (lat1, lon1, lat2, lon2))
     a = (
         np.sin((lat2 - lat1) / 2) ** 2
@@ -31,12 +44,12 @@ def haversine_np(lat1, lon1, lat2, lon2):
 
 
 def geoscore(dist_km):
-    """OSV-5M-style GeoScore for one or more distance errors."""
-    return 5000 * np.exp(-np.asarray(dist_km, dtype=float) / 1492.7)
+    """Converts a distance error to an OSV-5M-style GeoScore (like Geoguessr)."""
+    return MAX_GEOSCORE * np.exp(-np.asarray(dist_km, dtype=float) / GEOSCORE_SCALE_KM)
 
 
 def summarize(dist_km):
-    """Return the project's primary distance metrics as a JSON-friendly dict."""
+    """Returns the project's primary distance errors as a dict."""
     d = np.asarray(dist_km, dtype=float).reshape(-1)
     if d.size == 0:
         raise ValueError("Cannot summarize an empty distance array")
@@ -51,19 +64,11 @@ def summarize(dist_km):
     return out
 
 
-def accuracy_at_thresholds(dist_km, thresholds=THRESHOLDS_KM):
-    """Return {threshold_km: accuracy} for arbitrary distance thresholds."""
-    d = np.asarray(dist_km, dtype=float).reshape(-1)
-    if d.size == 0:
-        raise ValueError("Cannot calculate accuracy on an empty distance array")
-    return {int(t): float(np.mean(d <= t)) for t in thresholds}
-
-
 def classification_accuracy(true_values, pred_values):
-    """Simple exact-match accuracy, ignoring rows with missing predictions."""
+    """Returns the accuracy of predicted values against true values (returns a value 0 to 1)"""
     true_values = np.asarray(true_values, dtype=object)
     pred_values = np.asarray(pred_values, dtype=object)
-    valid = np.array([x is not None and not _missing(x) and not _missing(y)
+    valid = np.array([not _missing(x) and not _missing(y)
                       for x, y in zip(true_values, pred_values)])
     if not valid.any():
         return float("nan")
@@ -71,6 +76,7 @@ def classification_accuracy(true_values, pred_values):
 
 
 def _missing(value):
+    """Returns True if a value is None, NaN or blank text."""
     if value is None:
         return True
     try:
