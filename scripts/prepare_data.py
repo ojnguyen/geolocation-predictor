@@ -1,14 +1,16 @@
-"""Preprocessing (owner: Owen).
+"""Turn the raw OSV-5M download into the smaller dataset we train on.
 
-1. Keep top-50 countries (by full train.csv count)
-2. Stream images straight out of data/raw/images/{train,test}/*.zip (no extraction - saves ~16 GB)
-   and resize once (short side 224) -> data/processed/images/<id>.jpg
-3. 90/10 train/val split grouped by `sequence` (no near-duplicate frames across splits)
-4. Write data/processed/{train,val,test}.csv
+Steps:
+    1. Keep the 50 countries with the most photos in the full training list.
+    2. Shrink each photo to 224 pixels on its short side, reading it straight
+       from the zip files to avoid unpacking about 16 GB.
+    3. Split the training photos about 90/10 into train and validation.
+    4. Write train.csv, val.csv and test.csv to data/processed/.
 
-Re-runnable: already-resized images are skipped.
+Needs: data/raw/, created by scripts/download.sh
+Next:  scripts/build_geocells.py adds a cell number to every photo
 
-    python scripts/prepare_data.py
+NOTE: This is safe to run again. Photos that are already resized are skipped.
 """
 import io
 import os
@@ -23,17 +25,24 @@ from tqdm import tqdm
 
 RAW, OUT = "data/raw", "data/processed"
 IMG_OUT = os.path.join(OUT, "images")
-TOP_K, VAL_FRAC, SIZE, QUALITY = 50, 0.1, 224, 90
+TOP_K = 50 # Number of countries to keep
+VAL_FRAC = 0.1  # Fraction of training data to use for validation
+SIZE = 224  # Shortest side of resized images
+QUALITY = 90  # JPEG quality of resized images
+MAX_PENDING = 512 # Maximum number of pending futures before waiting for them to finish
+SEED = 42
 COLS = ["id", "latitude", "longitude", "country", "sequence", "region", "sub-region", "city",
         "unique_country", "unique_region", "unique_sub-region", "unique_city",
         "quadtree_10_1000", "land_cover", "climate", "drive_side", "dist_sea"]
 
 
 def load_csv(name):
+    """Loads one raw CSV, keeping only columns we need (COLS)"""
     return pd.read_csv(os.path.join(RAW, name), usecols=COLS, dtype={"id": str, "sequence": str})
 
 
 def resize_bytes(data, dst):
+    """Shrinks one photo so its shortest side is 224px, then saves to dst."""
     im = Image.open(io.BytesIO(data)).convert("RGB")
     w, h = im.size
     s = SIZE / min(w, h)
@@ -41,23 +50,28 @@ def resize_bytes(data, dst):
 
 
 def extract_resized(split, keep_ids):
-    """Resize every image in the split's zips whose id is in keep_ids. Returns ids written."""
+    """Resizes every photo in a split's zip files whose ID is in keep_ids.
+
+    A split is either "train" or "test". The zip files (after downloaded) are in RAW/images/<split>/*.zip.
+
+    Returns the IDs that were found, so rows without a photo can be dropped.
+    """
     os.makedirs(IMG_OUT, exist_ok=True)
     done = set()
-    with ThreadPoolExecutor(os.cpu_count() or 8) as ex:
-        for z in sorted(glob(os.path.join(RAW, "images", split, "*.zip"))):
+    with ThreadPoolExecutor(os.cpu_count() or 8) as ex: # Multithreading
+        for z in sorted(glob(os.path.join(RAW, "images", split, "*.zip"))): # Looping through all zip files in the split
             futures = []
             with zipfile.ZipFile(z) as f:
-                for name in tqdm(f.namelist(), desc=f"{split}/{os.path.basename(z)}"):
+                for name in tqdm(f.namelist(), desc=f"{split}/{os.path.basename(z)}"): # Looping through all files in the zip file
                     if not name.endswith(".jpg"):
                         continue
                     img_id = os.path.splitext(os.path.basename(name))[0]
-                    if img_id not in keep_ids:
+                    if img_id not in keep_ids: # Skip photos with ids not in keep_ids
                         continue
                     dst = os.path.join(IMG_OUT, f"{img_id}.jpg")
                     if not os.path.exists(dst):
-                        futures.append(ex.submit(resize_bytes, f.read(name), dst))
-                        if len(futures) >= 512:  # bound memory held in raw image bytes
+                        futures.append(ex.submit(resize_bytes, f.read(name), dst)) # Submitting the resize task to the thread pool
+                        if len(futures) >= MAX_PENDING: # If we have MAX_PENDING futures, wait for them to finish before continuing.
                             for fu in futures:
                                 fu.result()
                             futures = []
@@ -68,17 +82,19 @@ def extract_resized(split, keep_ids):
 
 
 def main():
+    """Filters countries, resizes photos, splits the data, and writes the CSVs."""
     train = load_csv("train.csv")
     test = load_csv("test.csv")
-    top = train["country"].value_counts().head(TOP_K).index
-    train, test = train[train["country"].isin(top)], test[test["country"].isin(top)]
+    top = train["country"].value_counts().head(TOP_K).index # Top TOP_K countries (their IDs) by number of photos.
+    train, test = train[train["country"].isin(top)], test[test["country"].isin(top)] # Separating to include only top countries
 
+    # Resizes photos and sets train/test to only include rows whose photos were found and resized.
     train = train[train["id"].isin(extract_resized("train", set(train["id"])))]
     test = test[test["id"].isin(extract_resized("test", set(test["id"])))]
-    # TODO(Owen): per-cell/per-country balancing, subset sizes for learning curves
 
+    # Split the training data into train and validation, keeping all photos from the same sequence (drive) together.
     train["sequence"] = train["sequence"].fillna(train["id"])
-    gss = GroupShuffleSplit(n_splits=1, test_size=VAL_FRAC, random_state=42)
+    gss = GroupShuffleSplit(n_splits=1, test_size=VAL_FRAC, random_state=SEED)
     tr_idx, va_idx = next(gss.split(train, groups=train["sequence"]))
     train.iloc[tr_idx].to_csv(os.path.join(OUT, "train.csv"), index=False)
     train.iloc[va_idx].to_csv(os.path.join(OUT, "val.csv"), index=False)
@@ -88,3 +104,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+ 
