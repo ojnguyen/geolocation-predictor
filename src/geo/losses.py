@@ -1,4 +1,13 @@
-"""L = L_cls + lambda * L_haversine (owner: Madison for smoothing variants)."""
+"""Training Loss (how wrong the model's guesses are)
+
+    loss = cross-entropy loss + lambda * haversine loss
+
+Cross-entropy loss penalizes the model for giving a low score to the correct geocell.
+Haversine loss penalizes the model for predicting a geocell that is far away from the correct one.
+
+Used by:
+    src/geo/train.py    calculates the loss for every batch of photos
+"""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -6,6 +15,11 @@ from .metrics import haversine_torch
 
 
 class GeoLoss(nn.Module):
+    """The model's loss function (cross-entropy + haversine distance).
+
+    lam (lambda) is a proportion of how much distance counts (final model uses 0.5).
+    label_smoothing gives nearby cells partial credit (final model does not use it).
+    """
     def __init__(
         self,
         centroids,
@@ -14,7 +28,7 @@ class GeoLoss(nn.Module):
         label_smoothing=0.0,
         smoothing_scale_km=2000.0,
     ):
-        # Start with a small value (0.05 to 0.2 for label_smoothing) and adjust with lam
+        """Stores the cell centers and settings, and rejects invalid values."""
         super().__init__()
         self.register_buffer("centroids", torch.as_tensor(centroids, dtype=torch.float32))
         self.lam = lam
@@ -28,6 +42,10 @@ class GeoLoss(nn.Module):
             raise ValueError("smoothing_scale_km must be positive.")
 
     def _centroid_unit_vectors(self, device):
+        """Turns each cell center into a 3D point on a globe.
+
+        This is used to average the cell centers weighted by the model's predicted probabilities, and gives a 3D point on the unit sphere that represents the predicted location.
+        """
         lat = torch.deg2rad(self.centroids[:, 0].to(device))
         lon = torch.deg2rad(self.centroids[:, 1].to(device))
         x = torch.cos(lat) * torch.cos(lon)
@@ -36,11 +54,16 @@ class GeoLoss(nn.Module):
         return torch.stack((x, y, z), dim=1)
 
     def predicted_coords(self, logits):
-        """Predict a latitude/longitude by averaging the class centroids on the unit sphere."""
+        """Returns the model's average guess as latitude and longitude.
+
+        It does this by averaging the cell centers on a 3D globe (weighted by confidence) using 
+        _centroid_unit_vectors,and then converting the result back to latitude and longitude.
+        """
         probs = F.softmax(logits, dim=1)
-        unit_vecs = self._centroid_unit_vectors(logits.device)
+        unit_vecs = self._centroid_unit_vectors(logits.device) 
+
         mean_vec = probs @ unit_vecs
-        mean_norm = mean_vec.norm(dim=1, keepdim=True).clamp_min(1e-12)
+        mean_norm = mean_vec.norm(dim=1, keepdim=True).clamp_min(1e-12) 
         mean_vec = mean_vec / mean_norm
 
         lat = torch.atan2(mean_vec[:, 2], torch.sqrt(mean_vec[:, 0] ** 2 + mean_vec[:, 1] ** 2))
@@ -48,12 +71,11 @@ class GeoLoss(nn.Module):
         return torch.stack((torch.rad2deg(lat), torch.rad2deg(lon)), dim=1)
 
     def _distance_aware_targets(self, logits, labels, coords):
+        """Smooths the targets' labels based on the distance to the true location. (Not just one-hot.)"""
         if self.label_smoothing <= 0.0:
             return None
 
         num_classes = logits.size(1)
-        labels = labels.to(device=logits.device, dtype=torch.long)
-        coords = coords.to(device=logits.device, dtype=torch.float32)
 
         one_hot = F.one_hot(labels, num_classes=num_classes).to(logits.dtype)
         centroids = self.centroids.to(logits.device)
@@ -71,6 +93,12 @@ class GeoLoss(nn.Module):
         return smoothed
 
     def forward(self, logits, labels, coords):
+        """Returns the total loss, plus a dictionary with each part on its own.
+        
+        logits: the model's predictions for each geocell
+        labels: the correct geocells (with or without smoothing)
+        coords: the correct lat/lon coordinates.
+        """
         labels = labels.to(device=logits.device, dtype=torch.long)
         coords = coords.to(device=logits.device, dtype=torch.float32)
 
@@ -88,4 +116,4 @@ class GeoLoss(nn.Module):
             "smooth": self.label_smoothing,
         }
 
-# TODO(Madison): explore city/region-wise smoothing from metadata instead of centroid-only distance.
+    
