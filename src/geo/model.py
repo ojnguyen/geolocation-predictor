@@ -13,7 +13,6 @@ Used by:
 import torch.nn as nn
 from torchvision.models import resnet50, ResNet50_Weights
 
-
 class GeoModel(nn.Module):
     """ResNet-50 model (pretrained with ImageNet1K_V2) with its last layer replaced by a classification layer that scores every geocell."""
     def __init__(self, num_cells, pretrained=True):

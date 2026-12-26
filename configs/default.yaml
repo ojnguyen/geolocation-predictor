@@ -1,15 +1,13 @@
+# Training Settings (these match the final model, checkpoints/q500_main)
+
 data:
   train_csv: data/processed/train.csv
   val_csv: data/processed/val.csv
-  test_csv: data/processed/test.csv
   image_dir: data/processed/images   # 224x224 resized images, <id>.jpg
   cell_column: cell_q500   # our quadtree: cell_q2500 (87 cells) / cell_q500 (407) / cell_q100 (1841)
-  top_k_countries: 50
-  val_frac: 0.1
   num_workers: 4   # train loader; val uses <=2. Data loading is the bottleneck (GPU ~28% at 2)
 
 model:
-  backbone: resnet50
   pretrained: true
 
 train:
@@ -17,9 +15,9 @@ train:
   head_epochs: 3        # stage 1: frozen backbone
   finetune_epochs: 10   # stage 2: unfrozen
   head_lr: 1.0e-3
-  finetune_lr: 1.0e-5
+  finetune_lr: 1.0e-4
   weight_decay: 1.0e-4
-  lambda_haversine: 0.1
+  lambda_haversine: 0.5
   label_smoothing: 0.0      # distance-aware smoothing (GeoLoss); try 0.05-0.2
   smoothing_scale_km: 2000.0
   patience: 3           # early stopping on val GeoScore

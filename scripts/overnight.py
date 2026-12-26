@@ -1,15 +1,14 @@
-"""Overnight experiment queue: hyperparameter sweep -> full runs with the best settings.
+"""Runs all the training experiments.
 
-    python scripts/overnight.py            # real run (~7 h on an RTX 4060 laptop)
-    python scripts/overnight.py --smoke    # tiny sizes, checks the whole queue in a few minutes
+Phase 1: Hyperparameter sweep: short runs on 20,000 photos to choose the learning rate and lambda.
+Phase 2: full runs with the best settings, to compare label smoothing, cell sizes
+         and amounts of training data.
 
-Phase 1 (sweep, 20k-image train subset, 3k val subset): finetune_lr x lambda_haversine.
-Phase 2 (full data, best sweep settings): main model, label smoothing, granularity, learning curve.
+Finished runs are skipped, so it can be stopped and restarted. If one run fails,
+the rest still go ahead. results/sweep/ also has four runs added after this script.
 
-Resumable: a run whose results/<name>/metrics.json exists is skipped, so re-running after a
-crash/sleep continues where it stopped. One failed run does not stop the queue.
-Outputs: checkpoints/<name>/{best,last}.pt (not in git), results/<name>/{history.json,
-metrics.json, preds_val.csv, train.log}, results/overnight_summary.csv.
+    python scripts/overnight.py            # ran about 7 hours on an RTX 4060 laptop
+    python scripts/overnight.py --smoke    # quick check with tiny sizes
 """
 import argparse
 import ctypes
@@ -45,6 +44,7 @@ def keep_awake():
 
 
 def run(name, args, root):
+    """Trains one model in a separate process and returns its scores, skipping it if already done."""
     res_dir = os.path.join(root, "results", name)
     metrics_path = os.path.join(res_dir, "metrics.json")
     if os.path.exists(metrics_path):
@@ -69,6 +69,7 @@ def run(name, args, root):
 
 
 def main():
+    """Runs the short experiments, then the full runs, then saves a summary."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
     a = ap.parse_args()
@@ -76,7 +77,7 @@ def main():
     root = os.path.join("smoke_overnight") if a.smoke else "."
     rows = []
 
-    # Phase 1: sweep
+    # Phase 1: Hyperparameter sweep
     # 1e-4 won at the grid edge, so extend upward (lambda fixed at the winning 0.5)
     grid = list(itertools.product(SWEEP_LRS, SWEEP_LAMBDAS)) + [(3e-4, 0.5), (1e-3, 0.5)]
     for lr, lam in (grid[:2] if a.smoke else grid):
@@ -97,7 +98,7 @@ def main():
     best_args = [] if best["finetune_lr"] is None else \
         ["--finetune_lr", str(best["finetune_lr"]), "--lambda_haversine", str(best["lambda"])]
 
-    # Phase 2: full runs with the best settings
+    # Phase 2: Full runs with the best hyperparameters, used to compare label smoothing, cell sizes and amounts of training data.
     for name, extra in ([FULL_RUNS[1], FULL_RUNS[3]] if a.smoke else FULL_RUNS):
         if a.smoke:  # keep cell/smoothing flags, shrink sizes
             extra = [x for x in extra if x != "--max_train"] + SMOKE_ARGS
