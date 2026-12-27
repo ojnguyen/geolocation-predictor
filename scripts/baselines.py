@@ -1,15 +1,13 @@
-"""Baseline predictions and metrics (owner: Jack).
+"""Scores two baseline strategies to compare the model against.
 
-Creates the same prediction-file format used by the trained model:
-results/<name>/preds_test.csv
+1. Random: guess a random cell for every photo.
+2. Most common country: always guess the middle of the country with the most
+   training photos, which is the US.
 
-Baselines:
-  1. random geocell -- uniformly samples one of the model's geocell centroids
-  2. most-common-country -- predicts the mean training coordinate of the most
-     common training country for every test image
+Needs: train.csv and test.csv in data/processed/, with cell columns
 
-Example:
-    python scripts/baselines.py --cell_column cell_q500
+[COMMANDS]
+    python scripts/baselines.py
 """
 import argparse
 import json
@@ -20,10 +18,8 @@ import pandas as pd
 
 import sys
 from pathlib import Path
-# Allow `python scripts/<name>.py` from anywhere (puts the repo root on sys.path so `src.geo` imports work).
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-
 from src.geo.geocells import build_cell_index
 from src.geo.metrics import haversine_np, summarize
 
@@ -34,12 +30,14 @@ DEFAULT_OUT = "results"
 
 
 def _load_cells(train, cell_column):
+    """Returns the cell numbers and centers (built from the training photos)"""
     cell_to_idx, centroids = build_cell_index(train, cell_column)
     cell_to_idx = {str(k): int(v) for k, v in cell_to_idx.items()}
     return cell_to_idx, centroids
 
 
 def _true_cell_indices(df, cell_to_idx, cell_column):
+    """Returns the correct cell number for every photo in the DataFrame df."""
     raw = df[cell_column].astype(str)
     missing = ~raw.isin(cell_to_idx)
     if missing.any():
@@ -50,6 +48,7 @@ def _true_cell_indices(df, cell_to_idx, cell_column):
 
 
 def _prediction_frame(test, pred_coords, pred_cells, confidence=None, true_cells=None):
+    """Puts baseline guesses in the same table format the model uses."""
     true = test[["latitude", "longitude"]].to_numpy(dtype=float)
     pred_coords = np.asarray(pred_coords, dtype=float)
     dist = haversine_np(
@@ -74,7 +73,7 @@ def _prediction_frame(test, pred_coords, pred_cells, confidence=None, true_cells
 
 
 def random_geocell_baseline(train, test, cell_column, seed):
-    """Uniformly choose a geocell centroid for every test row."""
+    """Uniformly chooses a geocell centroid for every test row."""
     cell_to_idx, centroids = _load_cells(train, cell_column)
     true_cells = _true_cell_indices(test, cell_to_idx, cell_column)
     rng = np.random.default_rng(seed)
@@ -83,7 +82,7 @@ def random_geocell_baseline(train, test, cell_column, seed):
 
 
 def common_country_baseline(train, test, cell_column):
-    """Predict the mean train coordinate of the most common training country."""
+    """This baseline guesses the center of the country with the most training photos."""
     cell_to_idx, centroids = _load_cells(train, cell_column)
     true_cells = _true_cell_indices(test, cell_to_idx, cell_column)
 
@@ -95,13 +94,13 @@ def common_country_baseline(train, test, cell_column):
     coord = country_rows[["latitude", "longitude"]].mean().to_numpy(dtype=float)
     pred_coords = np.repeat(coord[None, :], len(test), axis=0)
 
-    # This baseline is a coordinate prediction, not a geocell classifier.  -1
-    # makes that distinction explicit while retaining the prediction-file schema.
+    # This baseline is a coordinate prediction, not a geocell classifier so we don't assign a cell number to it.
     pred_cells = np.full(len(test), -1, dtype=np.int64)
     return _prediction_frame(test, pred_coords, pred_cells, true_cells=true_cells), country, int(country_counts.iloc[0])
 
 
 def save_and_print(name, preds, out_root):
+    """Saves the guesses and their scores, and prints a summary."""
     out_dir = os.path.join(out_root, name)
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "preds_test.csv")
@@ -118,6 +117,7 @@ def save_and_print(name, preds, out_root):
 
 
 def main():
+    """Runs both baseline strategies and saves their scores."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--train", default=DEFAULT_TRAIN)
     ap.add_argument("--test", default=DEFAULT_TEST)

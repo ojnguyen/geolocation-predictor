@@ -7,6 +7,7 @@ Phase 2: full runs with the best settings, to compare label smoothing, cell size
 Finished runs are skipped, so it can be stopped and restarted. If one run fails,
 the rest still go ahead. results/sweep/ also has four runs added after this script.
 
+[COMMANDS]
     python scripts/overnight.py            # ran about 7 hours on an RTX 4060 laptop
     python scripts/overnight.py --smoke    # quick check with tiny sizes
 """

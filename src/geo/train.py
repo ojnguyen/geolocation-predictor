@@ -6,9 +6,10 @@ Stage 2: the pretrained backbone is UNfrozen and the whole model learns (with a 
 After every epoch, the model is scored on the validation photos.
 - The version with the best GeoScore is kept, and a stage stops early if the score stops improving.
 
-Needs:  data/processed/ and configs/default.yaml
-Saves:  best.pt, cells.json, history.json, metrics.json and preds_val.csv
+Needs: data/processed/ and configs/default.yaml
+Saves: best.pt, cells.json, history.json, metrics.json and preds_val.csv
 
+[COMMANDS]
     python -m src.geo.train
 """
 import argparse

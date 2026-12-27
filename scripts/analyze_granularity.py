@@ -1,3 +1,11 @@
+"""Compare different granularity models (87, 407 and 1,841 cells).
+
+Reads the saved validation guesses, so it does not need the photos or the models.
+Writes one table and two charts to results/granularity_study/.
+
+[COMMANDS]
+    python scripts/analyze_granularity.py
+"""
 import json
 from pathlib import Path
 
@@ -15,6 +23,7 @@ RUNS = [
 ]
 
 def load_runs():
+    """Loads all three runs and checks that they have the same validation images and training settings."""
     predictions = {}
     settings = []
     rows = []
@@ -22,7 +31,6 @@ def load_runs():
 
     for name, folder, cells in RUNS:
         run_path = ROOT / 'results' / folder
-
         df = pd.read_csv(run_path / 'preds_val.csv', dtype={'id': str})
 
         with open(run_path / 'metrics.json') as file:
@@ -32,7 +40,6 @@ def load_runs():
             raise ValueError(f"Duplicate validation IDs in {name} run")
 
         df = df.set_index('id').sort_index()
-
         if references is None:
             references = df
         else:
@@ -75,8 +82,8 @@ def load_runs():
     return pd.DataFrame(rows), predictions
 
 def plot_comparison(summary):
+    """Draws bar charts of median errors, GeoScores, and accuracy metrics, per granularity."""
     colors = ['#52738c', '#198879', '#ce7740']
-
     fig, axes = plt.subplots(1, 3, figsize=(13, 5), layout='constrained',)
 
     metrics = [
@@ -87,14 +94,12 @@ def plot_comparison(summary):
 
     for ax, (column, title, percentage) in zip(axes, metrics):
         values = summary[column].to_numpy()
-
+        if percentage:
+            values = values * 100
         bars = ax.bar(summary.granularity, values, color=colors)
-
         ax.bar_label(bars, fmt='%.2f', padding=4)
         ax.set_title(title)
-
         ax.set_ylim(0, max(values) * 1.2)
-
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
@@ -103,13 +108,12 @@ def plot_comparison(summary):
     plt.close(fig)
 
 def plot_error_distribution(predictions):
+    """Draws the share of guesses within each distance, per granularity."""
     fig, ax = plt.subplots(figsize=(8, 5), layout='constrained')
 
     for name, df in predictions.items():
         distances = np.sort(df["dist_km"].to_numpy())
-
         percentages = (np.arange(1, len(distances) + 1) / len(distances) * 100)
-
         ax.step(np.maximum(distances, 0.01), percentages, where='post', label=name)
 
     ax.set_xscale('log')
@@ -118,21 +122,17 @@ def plot_error_distribution(predictions):
     ax.set_title('Cumulative location error')
     ax.legend()
     ax.grid(alpha=0.25)
-
     fig.savefig(OUTPUT / 'error_distribution.png', dpi=200)
     plt.close(fig)
 
 def main():
+    """Compares the granularity runs, then creates/saves the table and charts."""
     OUTPUT.mkdir(parents=True, exist_ok=True)
-
     summary, predictions = load_runs()
-
     summary.to_csv(OUTPUT / 'granularity_comparison.csv', index=False)
-
     plot_comparison(summary)
     plot_error_distribution(predictions)
-
-    display = summary.copy()
+    display = summary.copy() 
 
     for column in display.columns:
         if column.startswith("acc@"):
@@ -140,7 +140,6 @@ def main():
 
     print("\nValidation comparison (accuracy columns are percentages):")
     print(display.round(2).to_string(index=False))
-
     print("\nVerified matching validation images and training settings.")
     print(f"Saved results to: {OUTPUT}")
 

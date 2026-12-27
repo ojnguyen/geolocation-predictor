@@ -8,9 +8,12 @@ Steps:
     4. Write train.csv, val.csv and test.csv to data/processed/.
 
 Needs: data/raw/, created by scripts/download.sh
-Next:  scripts/build_geocells.py adds a cell number to every photo
+Next: scripts/build_geocells.py adds a cell number to every photo
 
 NOTE: This is safe to run again. Photos that are already resized are skipped.
+
+[COMMANDS]
+    python scripts/prepare_data.py
 """
 import io
 import os

@@ -1,26 +1,25 @@
-"""Final evaluation (owner: Jack).
+"""Calculates the final scores on the test set.
+- Matches model's guesses to the true locations by photo ID
+- reports distance errors, country accuracy and scores for each continent
 
-Evaluates a saved prediction CSV, or optionally creates test predictions from a
-trained checkpoint. The test split should only be used after final model selection.
+[COMMANDS]
+Generates predictions from a checkpoint and evaluates them:
+    python scripts/evaluate.py --checkpoint checkpoints/q500_main/best.pt
 
-Examples:
-    # Evaluate an already-created prediction file:
-    python scripts/evaluate.py --preds results/q500_main/preds_test.csv
-
-    # Generate test predictions from the final checkpoint and evaluate them:
-    python scripts/evaluate.py --checkpoint checkpoints/cell_q500/best.pt \
-        --cell_column cell_q500
+Evaluates existing predictions
+    python scripts/evaluate.py --preds results/q500_main/preds_test.csv)
 """
 import argparse
 import json
 import os
-from collections import defaultdict
+import sys
 
 import numpy as np
 import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.geo.data import OSVDataset
 from src.geo.geocells import load_cell_index
 from src.geo.metrics import haversine_np, summarize, classification_accuracy
@@ -32,12 +31,12 @@ DEFAULT_RESULTS = "results"
 
 
 def _clean_series(s):
+    """Turns a column into trimmed text, with blanks for missing values."""
     return s.fillna("").astype(str).str.strip()
 
 
 def _country_to_continent():
-    # ISO-2 country code mapping for the 50-country project subset. Unknown
-    # codes are left as "Unknown" rather than guessed.
+    """ISO-2 country code to continent mapping for the 50-country project subset."""
     return {
         "AR": "South America", "AU": "Oceania", "AT": "Europe", "BE": "Europe",
         "BR": "South America", "CA": "North America", "CH": "Europe", "CL": "South America",
@@ -53,10 +52,14 @@ def _country_to_continent():
         "RU": "Europe", "SA": "Asia", "SE": "Europe", "SG": "Asia",
         "TH": "Asia", "TR": "Asia", "TW": "Asia", "UA": "Europe",
         "US": "North America", "VE": "South America", "VN": "Asia", "ZA": "Africa",
+        "AE": "Asia", "BO": "South America", "BY": "Europe", "CY": "Asia",
+        "EE": "Europe", "LV": "Europe", "MD": "Europe", "PK": "Asia",
+        "RS": "Europe", "SK": "Europe",
     }
 
 
 def add_continent(df):
+    """Adds a continent column, based on each photo's true country."""
     mapping = _country_to_continent()
     countries = _clean_series(df["country"])
     df = df.copy()
@@ -65,7 +68,7 @@ def add_continent(df):
 
 
 def evaluate_prediction_frame(preds, metadata):
-    """Join predictions to OSV metadata and return all evaluation outputs."""
+    """Matches predictions to the true locations and calculates every score."""
     preds = preds.copy()
     preds["id"] = preds["id"].astype(str)
     metadata = metadata.copy()
@@ -89,21 +92,14 @@ def evaluate_prediction_frame(preds, metadata):
 
     results = {"distance": summarize(df["dist_km"].to_numpy())}
 
-    # OSV-5M's unique_* columns are the project's intended accuracy labels.
-    # A prediction coordinate is reverse-geocoded only when reverse_geocoder is
-    # available; distance metrics never depend on this optional step.
+    # OSV-5M's unique_country column is the ISO-2 country code of the city nearest to each photo's true location.
+    # A prediction coordinate is reverse-geocoded only when reverse_geocoder is available
+    # NOTE: Distance metrics never depend on this optional step.
     admin = reverse_geocode_predictions(df)
     if admin is not None:
-        for level, pred_col, true_col in (
-            ("country", "pred_country", "unique_country"),
-            ("region", "pred_region", "unique_region"),
-            ("sub-region", "pred_sub-region", "unique_sub-region"),
-            ("city", "pred_city", "unique_city"),
-        ):
-            if true_col in df.columns and pred_col in df.columns:
-                results[f"{level}_accuracy"] = classification_accuracy(
-                    _normalize_admin(df[true_col]), _normalize_admin(df[pred_col])
-                )
+        results["country_accuracy"] = classification_accuracy(
+            _normalize_admin(df["unique_country"]), _normalize_admin(df["pred_country"])
+        )
 
     df = add_continent(df)
     continent_rows = []
@@ -116,11 +112,12 @@ def evaluate_prediction_frame(preds, metadata):
 
 
 def _normalize_admin(series):
+    """Makes country codes comparable by ignoring case and extra spaces."""
     return _clean_series(series).str.casefold()
 
 
 def reverse_geocode_predictions(df):
-    """Return predicted country/region/city columns when reverse_geocoder exists."""
+    """Adds the country of the city nearest to each prediction."""
     try:
         import reverse_geocoder as rg
     except ImportError:
@@ -133,14 +130,11 @@ def reverse_geocode_predictions(df):
     hits = rg.search(coords, mode=1)
 
     df["pred_country"] = [h.get("cc", "") for h in hits]
-    df["pred_region"] = [h.get("admin1", "") for h in hits]
-    df["pred_city"] = [h.get("name", "") for h in hits]
-    # reverse_geocoder does not expose a reliable OSV sub-region field.
-    df["pred_sub-region"] = ""
     return df
 
 
 def print_report(results, title="Evaluation"):
+    """Prints scores in a readable format."""
     print("\n" + "=" * 72)
     print(title)
     print("=" * 72)
@@ -155,12 +149,8 @@ def print_report(results, title="Evaluation"):
         else:
             print(f"  {k:14s}: {v:,.2f}")
 
-    admin_keys = ["country_accuracy", "region_accuracy", "sub-region_accuracy", "city_accuracy"]
-    if any(k in results for k in admin_keys):
-        print("\nAdministrative accuracy")
-        for k in admin_keys:
-            if k in results and np.isfinite(results[k]):
-                print(f"  {k:22s}: {100*results[k]:7.3f}%")
+    if "country_accuracy" in results:
+        print(f"\n  Country accuracy: {100*results['country_accuracy']:.3f}%")
 
     print("\nPer-continent breakdown")
     headers = ["continent", "n", "median_km", "mean_km", "geoscore", "acc@25km", "acc@200km", "acc@750km", "acc@2500km"]
@@ -174,13 +164,14 @@ def print_report(results, title="Evaluation"):
 
 
 def _write_results(results, out_path):
+    """Saves scores to a JSON file (test_metrics.json)."""
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(results, f, indent=2)
 
 
 def make_test_predictions(checkpoint, test_csv, image_dir, cell_column, batch_size, workers, device):
-    """Load a final checkpoint and produce the repo-standard test prediction frame."""
+    """Runs a trained model on every test photo and returns its predications."""
     ckpt = torch.load(checkpoint, map_location=device)
     run_dir = os.path.dirname(checkpoint)
     cells_path = os.path.join(run_dir, "cells.json")
@@ -222,6 +213,7 @@ def make_test_predictions(checkpoint, test_csv, image_dir, cell_column, batch_si
 
 
 def main():
+    """Loads or makes the guesses, scores them, and saves the results."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--preds", default=None, help="Existing results/.../preds_test.csv")
     ap.add_argument("--checkpoint", default=None, help="Final best.pt; generates preds_test.csv")

@@ -4,7 +4,10 @@ Builds three versions of the map, with at most 2,500, 500 or 100 training photos
 per cell, and saves them as the columns cell_q2500, cell_q500 and cell_q100.
 
 Needs: data/processed/, created by scripts/prepare_data.py
-Next:  src/geo/train.py learns to predict these cells
+Next: src/geo/train.py learns to predict these cells
+
+[COMMANDS]
+    python scripts/build_geocells.py
 """
 import os
 import sys
