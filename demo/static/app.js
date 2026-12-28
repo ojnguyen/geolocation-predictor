@@ -49,7 +49,7 @@ async function upload(file) {
 
   let data;
   try {
-    const response = await fetch("/predict", { method: "POST", body: form });
+    const response = await fetch("/api/predict", { method: "POST", body: form });
     data = await response.json();
     if (!response.ok) throw new Error(data.error || "Something went wrong.");
   } catch (err) {
@@ -124,7 +124,7 @@ async function checkGuess(event) {
 
   const truth = parseCoordinates($("truth").value);
   if (!truth) {
-    showScoreMessage("Couldn't read that. Enter two plain numbers, latitude then longitude, " + "like 42.2778, -71.7585 (negative for south or west).", true);
+    showScoreMessage("Couldn't parse that. Enter the location as latitude, longitude (latitude -90 to 90, longitude -180 to 180), e.g., 42.2778, -71.7585.", true);
     return;
   }
 

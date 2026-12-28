@@ -1,6 +1,10 @@
-"""
-Loads the team's final (best) checkpoint and predicts where a photo was taken.
-Reuses the repo's own code (GeoModel and the eval transforms) so preprocessing and the model definition match training exactly. Nothing in the repo is modified.
+"""Loads the trained model and predicts where a photo was taken.
+- Prepares photos with the same steps used for evaluation, so the model sees them
+the same way it did when it was scored. (Resizing, cropping, normalizing)
+
+Used by:
+    demo/app.py            the website
+    demo/predict_cli.py    the command line
 """
 import json
 import sys
@@ -22,12 +26,14 @@ from src.geo.data import get_transforms  # noqa: E402  (the team's eval transfor
 from src.geo.model import GeoModel  # noqa: E402
 
 def load_config():
+    """Reads the demo settings from config.yaml."""
     with open(DEMO_DIR / "config.yaml") as f:
         return yaml.safe_load(f)
 
-# Turns any uploaded image into something the model can take
-# Any uploaded image -> plain RGB: honors phone rotation (EXIF) and flattens transparency.
 def to_rgb(img):
+    """Turns any uploaded image into something the model can take
+    Any uploaded image -> plain RGB, fixing phone rotation (EXIF) and transparency.
+    """
     # Handles photos taken on phones that are rotated
     img = ImageOps.exif_transpose(img)
     # Handles transparent PNGs by flattening them onto white background
@@ -36,17 +42,16 @@ def to_rgb(img):
         white = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
         img = Image.alpha_composite(white, rgba)
     # Converts to RGB
-    return img.convert("RGB")
+    return img.convert("RGB") # Model accepts 3 channels
 
-# Previews model input after resize/crop
 def model_input_preview(img):
+    """Returns the 224x224 square of the photo that the model sees (after resize and crop)."""
     return T.CenterCrop(224)(T.Resize(224)(to_rgb(img)))
 
-# Predictor class
-# Loads model once (slow, ~seconds), then can call .predict(image) as many times (fast)
 class Predictor:
-
+    """Loads model once (slow, ~seconds), then can call .predict(image) as many times (fast)"""
     def __init__(self, checkpoint_dir=None, device=None, top_k=None):
+        """Reads the settings, chooses the CPU or GPU, and loads the model."""
         cfg = load_config()
         ckpt_dir = Path(checkpoint_dir or cfg["checkpoint_dir"])
         if not ckpt_dir.is_absolute():
@@ -61,34 +66,30 @@ class Predictor:
         self.transform = get_transforms(train=False)  # Resize(224), CenterCrop(224), ImageNet normalize
 
 
-    # _load runs automatically when Predictor() is called
     def _load(self, ckpt_dir):
-        # Both files must exist: best.pt (the learned weights) and cells.json (cell number -> lat/lon).
+        """Loads the model and cell centers, and checks that they belong together.
+        _load runs automatically when a Predictor() object is created.
+        """
+        # Both files must exist: best.pt (the learned weights) and cells.json (cell number -> lat/lon of cell's centroid).
         best_path, cells_path = ckpt_dir / "best.pt", ckpt_dir / "cells.json"
         for p in (best_path, cells_path):
             if not p.exists():
-                raise FileNotFoundError(f"Missing {p}. Run `git pull` to get the checkpoint Bryce committed "
-                                        "(checkpoints/q500_main/), or fix checkpoint_dir in demo/config.yaml.")
+                raise FileNotFoundError(f"Missing {p}. Check checkpoint_dir in demo/config.yaml.")
 
         # Read the cell centroids (lat lon) from cells.json
         with open(cells_path) as f:
             centroids = np.asarray(json.load(f)["centroids"], dtype=np.float32)
 
         # Read the checkpoint (best weights) onto the CPU first
-        try:
-            ckpt = torch.load(best_path, map_location="cpu", weights_only=True)
-        except Exception:
-            ckpt = torch.load(best_path, map_location="cpu", weights_only=False)
+        ckpt = torch.load(best_path, map_location="cpu", weights_only=True)
 
         # Check that checkpoint and cells.json are compatible
-        state = ckpt["model"]
+        state = ckpt["model"] # weights
         if "head.1.weight" not in state:
-            raise KeyError("best.pt has no 'head.1.weight'. Has the team's GeoModel changed "
-                           "(for example extra country/continent heads)? The demo needs updating.")
+            raise KeyError("best.pt has no 'head.1.weight', so it does not match GeoModel (the model architecture) in src/geo/model.py.")
         num_cells = state["head.1.weight"].shape[0]  # size of the final layer = number of cells
         if num_cells != len(centroids):
-            raise ValueError(f"best.pt has {num_cells} cells but cells.json has {len(centroids)} centroids. "
-                             "They must come from the same training run.")
+            raise ValueError(f"best.pt has {num_cells} cells but cells.json has {len(centroids)} centroids. ")
 
         # Build the empty ResNet-50 + head, fill in the trained weights.
         model = GeoModel(num_cells, pretrained=False)
@@ -106,18 +107,18 @@ class Predictor:
         return model, centroids, meta
 
     # Function to predict location of img
-    # Returns a dict with:
-    # - "guess": the single best cell, with its probability and lat/lon
-    # - "top": the k most likely cells, with their probabilities and lat/lon
-    # - "probs": the whole distribution over all cells (used later for the globe's heat layer)
+
     @torch.inference_mode() # Disable gradient computation
     def predict(self, img, k=None):
+        """Returns the best guess and the top k guesses for one photo.
+        Returns a dict with:
+        - "guess": the single best cell, with its probability and lat/lon
+        - "top": the k most likely cells, with their probabilities and lat/lon
+        """
         k = min(k or self.top_k, len(self.centroids))
         x = self.transform(to_rgb(img)).unsqueeze(0).to(self.device) # cleans, resizes, crops, and normalizes image. Then, wraps in batch of 1 and moves to device
         probs = torch.softmax(self.model(x).float(), dim=1)[0].cpu().numpy() # get probabilities for each cell
         order = np.argsort(-probs)[:k] # get the indices of the top k probabilities
         top = [{"cell": int(i), "prob": float(probs[i]), "lat": float(self.centroids[i, 0]), "lon": float(self.centroids[i, 1])} for i in order] # Finds lat/lon for each of the top k cells
-        
-        # "guess" is the single best cell (along with its probability and lat/lon)
-        # "probs" is the probabilities for all cells
-        return {"guess": top[0], "top": top, "probs": probs.tolist()}
+    
+        return {"guess": top[0], "top": top}
