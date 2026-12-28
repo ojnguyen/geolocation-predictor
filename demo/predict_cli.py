@@ -46,7 +46,8 @@ def main():
 
     print(f"top {len(out['top'])} guesses:")
     for rank, c in enumerate(out["top"], 1):
-        print(f"  {rank}. {100 * c['prob']:5.1f}%   lat {c['lat']:7.2f}   lon {c['lon']:8.2f}   (cell {c['cell']})")
+        place = f"{c['town']}, {c['country']}" if c["town"] else "unknown"
+        print(f"  {rank:>2}.  {100 * c['prob']:5.1f}%   lat {c['lat']:7.2f}   lon {c['lon']:8.2f}   {place:<20}   (cell {c['cell']:8.2f})")
 
     if args.truth:
         tlat, tlon = (float(v) for v in args.truth.split(","))

@@ -6,6 +6,12 @@ const state = {
   photoUrl: null,
 };
 
+// Turns a guess into readable text of where it is (town, country)
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+function placeName(guess) {
+  return `${guess.town}, ${countryNames.of(guess.country)}`;
+}
+
 // This function displays model info and model validation metrics in the page footer
 async function showModelInfo() {
   try {
@@ -81,7 +87,7 @@ function showResult(data, file) {
   state.guesses = data.top;
   const best = data.guess;
   $("best").className = "big-top";
-  $("best").textContent = `Top guess: ${best.lat.toFixed(2)}, ${best.lon.toFixed(2)} (${(100 * best.prob).toFixed(1)}%)`;
+  $("best").textContent = `Top guess: near ${placeName(best)} (${(100 * best.prob).toFixed(1)}%)`;
 
   // Making one table row per guess: rank, coordinates, probability bar, percentage, and an empty cell for the distance (filled in later by renderScore)
   const tbody = $("top").querySelector("tbody");
@@ -89,8 +95,8 @@ function showResult(data, file) {
   data.top.forEach((g, i) => {
     const row = tbody.insertRow();
     row.insertCell().textContent = `${i + 1}.`;
-    row.insertCell().textContent = `${g.lat.toFixed(2)}, ${g.lon.toFixed(2)}`;
-
+    row.insertCell().textContent = `${placeName(g)}`;
+  
     const barCell = row.insertCell();
     const bar = document.createElement("div");
     bar.className = "bar";

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import reverse_geocoder as rg
 import torch
 import yaml
 from PIL import Image, ImageOps
@@ -63,6 +64,7 @@ class Predictor:
         self.top_k = top_k or cfg.get("top_k", 5)
         self.checkpoint_dir = ckpt_dir
         self.model, self.centroids, self.meta = self._load(ckpt_dir)
+        self.places = rg.search([tuple(c) for c in self.centroids], mode=1, verbose=False) # Closest town and country for each geocell (using its centroid)
         self.transform = get_transforms(train=False)  # Resize(224), CenterCrop(224), ImageNet normalize
 
 
@@ -118,7 +120,18 @@ class Predictor:
         k = min(k or self.top_k, len(self.centroids))
         x = self.transform(to_rgb(img)).unsqueeze(0).to(self.device) # cleans, resizes, crops, and normalizes image. Then, wraps in batch of 1 and moves to device
         probs = torch.softmax(self.model(x).float(), dim=1)[0].cpu().numpy() # get probabilities for each cell
-        order = np.argsort(-probs)[:k] # get the indices of the top k probabilities
-        top = [{"cell": int(i), "prob": float(probs[i]), "lat": float(self.centroids[i, 0]), "lon": float(self.centroids[i, 1])} for i in order] # Finds lat/lon for each of the top k cells
-    
+        order = np.argsort(-probs)[:k] # get the indices of the top k probabilities, in descending probability order
+
+        # Build guesses
+        # - A list of dicts per guess, in descending probability order
+        top = []
+        for i in order:
+            top.append({
+                "cell": int(i),
+                "prob": float(probs[i]),
+                "lat": float(self.centroids[i, 0]),
+                "lon": float(self.centroids[i, 1]),
+                "town": self.places[i]["name"],   # nearest town
+                "country": self.places[i]["cc"],  # country that the nearest town is in (two-letter country code)
+            })    
         return {"guess": top[0], "top": top}
