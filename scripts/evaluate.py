@@ -171,7 +171,7 @@ def _write_results(results, out_path):
 
 
 def make_test_predictions(checkpoint, test_csv, image_dir, cell_column, batch_size, workers, device):
-    """Runs a trained model on every test photo and returns its predications."""
+    """Runs a trained model on every test photo and returns its predictions."""
     ckpt = torch.load(checkpoint, map_location=device)
     run_dir = os.path.dirname(checkpoint)
     cells_path = os.path.join(run_dir, "cells.json")

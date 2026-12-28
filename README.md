@@ -59,7 +59,7 @@ python demo/predict_cli.py [path to photo].jpg
 ### Why it works this way
 
 - **Splitting the data:** photos from the same drive stay together, in either training or validation. Otherwise the model could be scored on places it had almost seen before.
-- **Geocells:** places with many photos get smaller areas, so guesses can be more precise there. Areas with very few photos are dropped because there is too little to learn from.
+- **Geocells:** places with many photos get smaller areas, so guesses can be more precise there. Areas with very few photos are merged into the nearest area because there is too little to learn from.
 - **Two training stages:** the model starts from a ResNet-50 pretrained on ImageNet, with a new final layer that has one output per geocell. That layer is trained alone first, so its early mistakes don't damage what the rest of the model already knows. Then the whole model is trained.
 - **Loss:** choosing the right geocell is only part of it. On its own, that would treat a guess 100 km away and one 10,000 km away as equally wrong, so the loss also includes the distance from the true location.
 - **Demo:** the model is loaded once when the server starts, so each guess is fast.
@@ -72,6 +72,7 @@ python demo/predict_cli.py [path to photo].jpg
 | `checkpoints/q500_main/` | The trained model and its cell centers |
 | `results/` | Scores and charts from every experiment |
 | `configs/` | Training settings |
+| `tests/` | Unit tests |
 
 ## Results
 

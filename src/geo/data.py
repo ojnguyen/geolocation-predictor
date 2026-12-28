@@ -30,7 +30,7 @@ def get_transforms(train: bool):
     if train:
         return T.Compose([
             T.RandomResizedCrop(224, scale=(0.7, 1.0)),
-            T.RandomHorizontalFlip(),  # NOTE: may hurt (driving side / text); ablate
+            T.RandomHorizontalFlip(),  # NOTE: Also flips the driving side and any text, might hurt 
             T.ColorJitter(0.2, 0.2, 0.2, 0.02),
             T.ToTensor(),
             T.Normalize(IMAGENET_MEAN, IMAGENET_STD),

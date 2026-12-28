@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);  // short for document.getElementById, faster than querySelector
 
-// Guesses and photoUrl are stored so they can be publically accessed
+// Guesses and photoUrl are stored so they can be publicly accessed
 const state = {
   guesses: [],
   photoUrl: null,

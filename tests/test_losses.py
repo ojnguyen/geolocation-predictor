@@ -1,12 +1,11 @@
 import unittest
-
 import torch
-
 from src.geo.losses import GeoLoss
 
 
 class TestGeoLoss(unittest.TestCase):
     def test_predicted_coords_uses_spherical_average(self):
+        """Tests that predicted_coords returns a point on the globe that is between two 180-degrees-apart points."""
         centroids = torch.tensor([[0.0, 170.0], [0.0, -170.0]], dtype=torch.float32)
         logits = torch.tensor([[0.0, 0.0]], dtype=torch.float32)
 
@@ -17,6 +16,7 @@ class TestGeoLoss(unittest.TestCase):
         self.assertGreater(abs(float(pred[0, 1])), 150.0)
 
     def test_distance_aware_label_smoothing_contract(self):
+        """Checks that the loss still works with label smoothing on: the total is a normal number and all three parts are reported."""
         centroids = torch.tensor(
             [[0.0, 0.0], [5.0, 0.0], [0.0, 5.0]],
             dtype=torch.float32,
