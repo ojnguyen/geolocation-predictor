@@ -85,6 +85,8 @@ Measured on 137,157 test photos the model never trained on, from the same 50 cou
 | Within 750 km | 44.5% | 3.9% |
 | GeoScore (out of 5,000) | 2,356 | 544 |
 
+NOTE: GeoScore is distance score based on GeoGuessr: 5000 max, drops off quickly as the distance grows
+
 The median error on validation photos was lower, at 363 km. Those photos come from the same areas as the training photos, so the test result is the fairer measure.
 
 ## Limits
@@ -119,7 +121,7 @@ This started as a five-person team project for CS 4343 (Deep Learning) at Worces
 **My part in the team project**
 
 - Individually built the demo web app and command-line tool (everything in `/demo`)
-- Worked on the two-stage model architecture, setup, loss function, and training *(My computer didn't train it, as Bryce had a better GPU)*
+- Worked on the model architecture, setup, loss function, and two-stage training *(My computer didn't train it, as Bryce had a better GPU)*
 - Worked on the data preparation
 - Helped design geocells
 - Helped plan and review hyperparameter and geocell granularity tests

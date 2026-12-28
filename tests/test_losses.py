@@ -5,7 +5,7 @@ from src.geo.losses import GeoLoss
 
 class TestGeoLoss(unittest.TestCase):
     def test_predicted_coords_uses_spherical_average(self):
-        """Tests that predicted_coords returns a point on the globe that is between two 180-degrees-apart points."""
+        """Checks that averaging 170 and -170 degrees longitude gives about 180, not 0."""
         centroids = torch.tensor([[0.0, 170.0], [0.0, -170.0]], dtype=torch.float32)
         logits = torch.tensor([[0.0, 0.0]], dtype=torch.float32)
 
