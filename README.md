@@ -95,7 +95,8 @@ The median error on validation photos was lower, at 363 km. Those photos come fr
 ## Training and evaluation
 
 The dataset is not included because of its size. To train the model yourself, run these
-in order. The first one downloads the photos (about 17.5 GB), and the rest use them:
+in order. The first command downloads the part of the dataset we used (about 17.5 GB of the full 259 GB),
+which is the photos + .csv files of where they were taken. The rest use them:
 ```
 bash scripts/download.sh
 python scripts/prepare_data.py
@@ -103,9 +104,9 @@ python scripts/build_geocells.py
 python -m src.geo.train
 ```
 
-To recalculate the test scores from the saved predictions, download `test.csv` from
-[OpenStreetView-5M](https://huggingface.co/datasets/osv5m/osv5m), save it as
-`data/raw/test.csv` (create the folder if needed), and run:
+To recalculate the test scores from the saved predictions, you need `data/raw/test.csv`. Either
+run the above commands, or download `test.csv` from [OpenStreetView-5M](https://huggingface.co/datasets/osv5m/osv5m)
+if you don't want a large download. Save it as `data/raw/test.csv` (create the folder if needed), and run:
 ```
 python scripts/evaluate.py --preds results/q500_main/preds_test.csv --test data/raw/test.csv
 ```
