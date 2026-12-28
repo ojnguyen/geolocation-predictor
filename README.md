@@ -16,10 +16,10 @@ python -m venv .venv
 
 Activate the environment:
 
-• Windows (PowerShell): `.\.venv\Scripts\Activate.ps1`
-• Windows (Command Prompt): `.\.venv\Scripts\activate.bat`
-• Windows (Git Bash): `source .venv/Scripts/activate`
-• Mac or Linux: `source .venv/bin/activate`
+- Windows (PowerShell): `.\.venv\Scripts\Activate.ps1`
+- Windows (Command Prompt): `.\.venv\Scripts\activate.bat`
+- Windows (Git Bash): `source .venv/Scripts/activate`
+- Mac or Linux: `source .venv/bin/activate`
 
 Then install the packages and start the app:
 
@@ -33,22 +33,36 @@ Open http://127.0.0.1:5000 and upload a photo. Then, you can enter the true loca
 To predict one photo without the browser, you can use the command line version:
 
 ```
-python demo/predict_cli.py path/to/photo.jpg
+python demo/predict_cli.py [path to photo].jpg
 ```
 
 ## How it works
 
 ```
-DATA                         TRAINING                     DEMO
-download.sh                  train.py                     app.py
-  -> prepare_data.py           -> best.pt, cells.json       -> predictor.py
-  -> build_geocells.py                                      -> top 5 guesses
+1. PREPARE THE DATA
+   download.sh          downloads the photos and their locations
+   prepare_data.py      keeps 50 countries, shrinks the photos, splits train/validation
+   build_geocells.py    divides the map into 407 areas (geocells) using only training photos
+          |
+          v
+2. TRAIN THE MODEL
+   train.py             teaches the model which geocell a photo belongs to (uses mini-batch gradient descent)
+          |
+          |  saves best.pt    (what the model learned)
+          |        cells.json (the center point of each geocell)
+          v
+3. RUN THE DEMO
+   app.py               runs the web page and passes each uploaded photo to predictor.py
+   predictor.py         uses best.pt and cells.json to find the 5 most likely locations
 ```
 
-1. **Data:** keep the 50 countries with the most photos, shrink each photo, and split the photos into training and validation sets. Photos from the same drive stay together.
-2. **Geocells:** divide the map into areas using only training photos. Places with many photos get smaller areas.
-3. **Training:** start from a ResNet-50 pretrained on ImageNet. Train using mini-batch gradient descent. Make a new final layer that matches geocell output and train only on it first, then the whole model. The loss combines picking the right cell with the distance from the true location.
-4. **Demo:** a Flask server checks each upload, runs the model, and returns the five most likely locations.
+### Why it works this way
+
+- **Splitting the data:** photos from the same drive stay together, in either training or validation. Otherwise the model could be scored on places it had almost seen before.
+- **Geocells:** places with many photos get smaller areas, so guesses can be more precise there. Areas with very few photos are dropped because there is too little to learn from.
+- **Two training stages:** the model starts from a ResNet-50 pretrained on ImageNet, with a new final layer that has one output per geocell. That layer is trained alone first, so its early mistakes don't damage what the rest of the model already knows. Then the whole model is trained.
+- **Loss:** choosing the right geocell is only part of it. On its own, that would treat a guess 100 km away and one 10,000 km away as equally wrong, so the loss also includes the distance from the true location.
+- **Demo:** the model is loaded once when the server starts, so each guess is fast.
 
 | Folder | Contents |
 |---|---|
@@ -91,9 +105,9 @@ python -m src.geo.train
 
 To recalculate the test scores from the saved predictions, download `test.csv` from
 [OpenStreetView-5M](https://huggingface.co/datasets/osv5m/osv5m), save it as
-`data/processed/test.csv` (create the folder if needed), and run:
+`data/raw/test.csv` (create the folder if needed), and run:
 ```
-python scripts/evaluate.py --preds results/q500_main/preds_test.csv
+python scripts/evaluate.py --preds results/q500_main/preds_test.csv --test data/raw/test.csv
 ```
 
 ## Credits
@@ -102,13 +116,13 @@ This started as a five-person team project for CS 4343 (Deep Learning) at Worces
 
 **My part in the team project**
 
-- Individually built the demo web app and command-line tool (`/demo`)
+- Individually built the demo web app and command-line tool (everything in `/demo`)
 - Worked on the two-stage model architecture, setup, loss function, and training *(My computer didn't train it, as Bryce had a better GPU)*
 - Worked on the data preparation
 - Helped design geocells
 - Helped plan and review hyperparameter and geocell granularity tests
 
-**What I changed afterward, on my own**
+**What I changed afterward (on my own)**
 
 - Cleaned up and documented the code
 - Fixed bugs in the evaluation script
