@@ -7,7 +7,7 @@ Generates predictions from a checkpoint and evaluates them:
     python scripts/evaluate.py --checkpoint checkpoints/q500_main/best.pt
 
 Evaluates existing predictions
-    python scripts/evaluate.py --preds results/q500_main/preds_test.csv)
+    python scripts/evaluate.py --preds results/q500_main/preds_test.csv
 """
 import argparse
 import json

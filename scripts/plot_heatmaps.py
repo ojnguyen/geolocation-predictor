@@ -3,6 +3,7 @@
 Groups validation photos into 5-degree squares and colors each one by its median
 error. Writes one image and three tables to results/granularity_study/.
 
+[COMMANDS]
     python scripts/plot_heatmaps.py
 """
 from pathlib import Path

@@ -54,9 +54,7 @@ def resize_bytes(data, dst):
 
 def extract_resized(split, keep_ids):
     """Resizes every photo in a split's zip files whose ID is in keep_ids.
-
     A split is either "train" or "test". The zip files (after downloaded) are in RAW/images/<split>/*.zip.
-
     Returns the IDs that were found, so rows without a photo can be dropped.
     """
     os.makedirs(IMG_OUT, exist_ok=True)

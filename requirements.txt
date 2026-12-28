@@ -1,4 +1,5 @@
-# Install torch first with CUDA:
+# This is all you need to run the demo, with or without a GPU.
+# To train on an NVIDIA GPU, install these first:
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 torch
 torchvision
@@ -9,8 +10,6 @@ matplotlib
 tqdm
 pillow
 pyyaml
-huggingface_hub
-grad-cam
+# grad-cam
 reverse_geocoder
-ipykernel
 flask
