@@ -27,16 +27,12 @@
     <!-- Result section -->
     <!-- Hidden until a prediction comes back -->
     <div id="result" hidden>
-      <div class="images">
-        <figure>
-          <img id="orig" alt="Your photo">
-          <figcaption>Uploaded photo</figcaption>
-        </figure>
-        <figure>
-          <img id="crop" alt="The 224 by 224 crop the model sees">
-          <figcaption>Cropped photo that the model sees (224&times;224 crop)</figcaption>
-        </figure>
-      </div>
+      <!-- PHOTO -->
+      <!-- showResult() (app.js) puts the uploaded photo in #orig. -->
+      <figure>
+        <div id="photo"><img id="orig" alt="Your photo"></div>
+        <figcaption>The model only sees the bright square.</figcaption>
+      </figure>
 
       <div class="best" id="best"></div>
 

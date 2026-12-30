@@ -5,15 +5,13 @@ WEBSITE: http://127.0.0.1:5000
 
 Model is loaded once when this file starts, then every upload reuses it.
 """
-import base64
-import io
 import threading
 import time
 
 import numpy as np
 from flask import Flask, jsonify, request
 from PIL import Image
-from predictor import Predictor, model_input_preview
+from predictor import Predictor
 from src.geo.metrics import geoscore, haversine_np
 
 # Upload Limits
@@ -21,7 +19,6 @@ MAX_UPLOAD_MB = 20
 MIN_SIDE_REJECT = 100
 MIN_SIDE_WARN = 224
 MAX_PIXELS = 100000000
-NARROW_WARN = 0.6
 
 app = Flask(__name__)  # Creates static file routes. Static files are served from demo/static/
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
@@ -119,14 +116,11 @@ def predict():
     if min(w, h) < MIN_SIDE_REJECT:
         return error(f"That image is too small ({w}x{h}). The shorter side must be at least " f"{MIN_SIDE_REJECT} pixels.", 422) 
 
-    # Warn if the image is small or narrow, but still try to predict
+    # Warn if the image is small, but still try to predict
     warnings = []
     if min(w, h) < MIN_SIDE_WARN:
         warnings.append(f"This image is small ({w}x{h}). It gets enlarged to 224 pixels, "
                         "so the guess is less reliable.")
-    kept = min(w, h) / max(w, h)
-    if kept < NARROW_WARN:
-        warnings.append(f"The model only sees the middle square of the photo (about {kept:.0%} of it).")
 
     # Run the model on the image (timed)
     t0 = time.perf_counter()
@@ -134,12 +128,7 @@ def predict():
         out = predictor.predict(img)
     elapsed_ms = round(1000 * (time.perf_counter() - t0))
 
-    # Save the model's 224x224 input crop as a base64-encoded PNG for the web page to display
-    buf = io.BytesIO()
-    model_input_preview(img).save(buf, format="PNG")
-    crop = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-
-    return jsonify({"guess": out["guess"], "top": out["top"], "crop": crop,
+    return jsonify({"guess": out["guess"], "top": out["top"],
                     "size": [w, h], "warnings": warnings, "elapsed_ms": elapsed_ms})
 
 # Run the app on localhost:5000 (only if this file is run directly, not imported)

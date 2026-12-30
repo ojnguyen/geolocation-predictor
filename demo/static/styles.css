@@ -55,15 +55,29 @@ h2 { font-size: 1.1rem; margin: 0 0 4px; }
   color: var(--color-warn);
 }
 
-/* Photo and crop previews */
-.images { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin: 16px 0; }
-.images figure { margin: 0; }
-.images img { display: block; background: var(--color-surface); border-radius: 8px; }
+/* PHOTO WITH THE BRIGHT SQUARE */
+/* Connects to: #photo and #orig in index.html. app.js adds the "tall" class to #photo for tall photos. */
+figure { margin: 16px 0; }
 
-#orig { max-width: 300px; max-height: 300px; }
-#crop { width: 224px; height: 224px; }
+/* The box around the photo. "relative" lets the square be placed inside it,
+   and "hidden" cuts off the square's shadow at the edges. */
+#photo { position: relative; overflow: hidden; width: fit-content; border-radius: var(--radius); }
+#orig { display: block; max-width: 100%; max-height: 400px; background: white; }
 
-figcaption { margin-top: 4px; color: var(--color-text-muted); font-size: 0.85rem; }
+/* The square: centered and as tall as the photo.
+   It is see-through, and its huge shadow darkens everything around it. */
+#photo::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: 100%;
+  aspect-ratio: 1;
+  box-shadow: 0 0 0 999px rgb(13 27 42 / 65%);
+}
+/* For tall photos, the square is as wide as the photo instead */
+#photo.tall::after { width: 100%; height: auto; }
 
 /* GUESS LIST */
 .best { margin: 12px 0 4px; font-size: 1.2rem; }

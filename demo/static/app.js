@@ -12,6 +12,12 @@ function placeName(guess) {
   return `${guess.town}, ${countryNames.of(guess.country)}`;
 }
 
+// Listens for a photo to load, marks it as "tall" if it is taller than it is wide (used so bright square can be centered in the photo)
+$("orig").addEventListener("load", () => {
+  const isTall = $("orig").naturalHeight > $("orig").naturalWidth;
+  $("photo").classList.toggle("tall", isTall);
+});
+
 // This function displays model info and model validation metrics in the page footer
 async function showModelInfo() {
   try {
@@ -78,11 +84,10 @@ function showResult(data, file) {
     $("warnings").appendChild(box);
   }
 
-  // Show the user's own photo next to the crop the model actually saw
+  // Shows the user's photo (styles.css draws the bright square over it)
   if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
   state.photoUrl = URL.createObjectURL(file);
   $("orig").src = state.photoUrl;
-  $("crop").src = data.crop;
 
   state.guesses = data.top;
   const best = data.guess;
