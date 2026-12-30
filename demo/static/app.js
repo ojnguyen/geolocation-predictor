@@ -24,8 +24,8 @@ async function showModelInfo() {
     const info = await (await fetch("/api/info")).json();
     const v = info.val || {};
     let text = `Model: ${info.checkpoint} (${info.num_cells} map cells, running on ${info.device})`;
-    if (v.geoscore) text += ` · validation GeoScore ${Math.round(v.geoscore)}`;
-    if (v.median_km) text += `, median error ${Math.round(v.median_km)} km`;
+    if (v.geoscore) text += ` | validation GeoScore ${Math.round(v.geoscore)}`;
+    if (v.median_km) text += ` | validation median error ${Math.round(v.median_km)} km`;
     $("footer").textContent = text;
   } catch {
     // Empty
@@ -75,7 +75,8 @@ async function upload(file) {
 
 // This function displays the model's guesses and the user's photo in the page
 function showResult(data, file) {
-  $("status").textContent = `Done in ${data.elapsed_ms} ms.`;
+  $("status").textContent = "";
+  drop.classList.add("small");
 
   for (const text of data.warnings) {
     const box = document.createElement("div");
@@ -91,8 +92,8 @@ function showResult(data, file) {
 
   state.guesses = data.top;
   const best = data.guess;
-  $("best").className = "big-top";
-  $("best").textContent = `Top guess: near ${placeName(best)} (${(100 * best.prob).toFixed(1)}%)`;
+  $("best").textContent = `Near ${placeName(best)}`;
+  $("best-detail").textContent = `${(100 * best.prob).toFixed(1)}% probability | ${best.lat.toFixed(2)}, ${best.lon.toFixed(2)}`;
 
   // Making one table row per guess: rank, coordinates, probability bar, percentage, and an empty cell for the distance (filled in later by renderScore)
   const tbody = $("top").querySelector("tbody");

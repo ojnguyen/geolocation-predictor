@@ -14,49 +14,51 @@
     <h1>Geolocation Predictor</h1>
     <p class="subtitle">Upload a photo of anywhere around the world. The model will predict the location.</p>
 
-    <!-- Upload box -->
+    <!-- UPLOAD BOX -->
+    <!-- upload() runs when a photo is chosen or dropped here -->
     <label id="drop">
-      <input id="file" type="file" accept="image/*" hidden>
-      <strong>Drop a photo here, or click to choose one</strong><br>
-      <small>JPEG, PNG, etc. up to 20 MB</small>
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp">
+      <span class="button">Choose a photo</span>
+      <span class="muted">or drop one here (JPEG, PNG or WebP, up to 20 MB)</span>
     </label>
 
     <div id="status"></div>
     <div id="warnings"></div>
 
-    <!-- Result section -->
-    <!-- Hidden until a prediction comes back -->
+    <!-- RESULT: hidden until a prediction comes back. Filled in by showResult() -->
     <div id="result" hidden>
-      <!-- PHOTO -->
-      <!-- showResult() (app.js) puts the uploaded photo in #orig. -->
-      <figure>
-        <div id="photo"><img id="orig" alt="Your photo"></div>
-        <figcaption>The model only sees the bright square.</figcaption>
-      </figure>
+      <div class="columns">
 
-      <div class="best" id="best"></div>
+        <!-- LEFT: the photo -->
+        <figure>
+          <div id="photo"><img id="orig" alt="Your photo"></div>
+          <figcaption class="muted">The model only sees the bright square.</figcaption>
+        </figure>
 
-      <!-- 5 most likely locations -->
-      <table id="top">
-        <thead>
-          <tr>
-            <th></th>
-            <th>Nearest town</th>
-            <th colspan="2">Probability</th>
-            <th class="dist-col">Distance to actual location</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
+        <!-- RIGHT: the guesses -->
+        <div>
+          <h2>Top guess</h2>
+          <p id="best"></p>
+          <p id="best-detail" class="muted"></p>
 
-      <!-- Check the guess -->
+          <table id="top">
+            <thead>
+              <tr>
+                <th colspan="2">All five guesses</th>
+                <th colspan="2">Probability</th>
+                <th class="dist-col">Off by</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CHECK THE GUESS: handled by checkGuess() -->
       <section id="check">
-        <h2>Check the guess</h2>
-        <p>Enter the photo's actual location as latitude, longitude. The model's closest guess (disregarding
-          probability) out of the top five will be highlighted in orange.</p>
+        <h2><label for="truth">Check the guess</label></h2>
         <form id="truth-form">
-          <input id="truth" type="text" placeholder="42.2778, -71.7585" autocomplete="off"
-            aria-label="True location as latitude, longitude">
+          <input id="truth" type="text" placeholder="Actual latitude, longitude (42.2778, -71.7585)" autocomplete="off">
           <button type="submit">Check</button>
         </form>
         <div id="score"></div>
