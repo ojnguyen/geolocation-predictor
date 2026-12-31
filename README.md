@@ -1,6 +1,7 @@
 # Geolocation Predictor
 
 Upload a street-level photo, and this app predicts where in the world it was taken.
+
 ![The demo guessing where a photo was taken](demo_picture.png)
 
 It uses a neural network (ResNet-50) trained on about 81,000 street photos from 50 countries. The model does not predict coordinates directly. It chooses one of 407 areas of the map, called geocells, and answers with the average location of the training photos in that area.
