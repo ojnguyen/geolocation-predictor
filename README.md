@@ -1,6 +1,7 @@
 # Geolocation Predictor
 
 Upload a street-level photo, and this app predicts where in the world it was taken.
+![The demo guessing where a photo was taken](demo_picture.png)
 
 It uses a neural network (ResNet-50) trained on about 81,000 street photos from 50 countries. The model does not predict coordinates directly. It chooses one of 407 areas of the map, called geocells, and answers with the average location of the training photos in that area.
 
@@ -49,7 +50,7 @@ python demo/predict_cli.py [path to photo].jpg
    train.py             teaches the model which geocell a photo belongs to (uses mini-batch gradient descent)
           |
           |  saves best.pt    (what the model learned)
-          |        cells.json (the center point of each geocell)
+          |        cells.json (the centroid (avg training photo location) of each geocell)
           v
 3. RUN THE DEMO
    app.py               runs the web page and passes each uploaded photo to predictor.py
@@ -64,12 +65,13 @@ python demo/predict_cli.py [path to photo].jpg
 - **Loss:** choosing the right geocell is only part of it. On its own, that would treat a guess 100 km away and one 10,000 km away as equally wrong, so the loss also includes the distance from the true location.
 - **Demo:** the model is loaded once when the server starts, so each guess is fast.
 
+### Folders
 | Folder | Contents |
 |---|---|
 | `demo/` | The web app and command-line tool |
 | `src/geo/` | Core code: data loading, geocells, model, loss, training and metrics |
 | `scripts/` | Data preparation, experiments, evaluation and charts |
-| `checkpoints/q500_main/` | The trained model and its cell centers |
+| `checkpoints/q500_main/` | The trained model and its cell centroids |
 | `results/` | Scores and charts from every experiment |
 | `configs/` | Training settings |
 | `tests/` | Unit tests |
@@ -85,7 +87,7 @@ Measured on 137,157 test photos the model never trained on, from the same 50 cou
 | Within 750 km | 44.5% | 3.9% |
 | GeoScore (out of 5,000) | 2,356 | 544 |
 
-NOTE: GeoScore is distance score based on GeoGuessr: 5000 max, drops off quickly as the distance grows
+NOTE: GeoScore is a distance score based on GeoGuessr: 5000 max, drops off quickly as the distance grows
 
 The median error on validation photos was lower, at 363 km. Those photos come from the same areas as the training photos, so the test result is the fairer measure.
 
@@ -132,6 +134,6 @@ This started as a five-person team project for CS 4343 (Deep Learning) at Worces
 - Fixed bugs in the evaluation script
 - Updated the default training settings to match the final model
 - Improved the demo's input checks and error messages
-- Redesigned the demo website
+- Redesigned and refactored the demo website
 
 Photos and coordinates come from [OpenStreetView-5M](https://huggingface.co/datasets/osv5m/osv5m), licensed CC-BY-SA 4.0.
