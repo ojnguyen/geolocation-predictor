@@ -248,6 +248,10 @@ tr.closest td {
   outline-offset: 1px;
 }
 
+#truth::placeholder {
+  color: var(--color-text-muted);
+}
+
 button, .button {
   padding: 8px 18px;
   color: var(--color-on-accent);

@@ -90,7 +90,7 @@ function showResult(data, file) {
 
   state.guesses = data.top;
   const best = data.guess;
-  $("best").textContent = `Near ${placeName(best)}`;
+  $("best").textContent = `Top Guess: Near ${placeName(best)}`;
   $("best-detail").textContent = `${(100 * best.prob).toFixed(1)}% probability | ${best.lat.toFixed(2)}, ${best.lon.toFixed(2)}`;
 
   // Making one table row per guess: rank, town and country, probability bar, percentage, and an empty cell for the distance (filled in later by renderScore)
