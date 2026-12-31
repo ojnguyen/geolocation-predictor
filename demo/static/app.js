@@ -1,9 +1,8 @@
 const $ = (id) => document.getElementById(id);  // short for document.getElementById, faster than querySelector
 
-// Guesses and photoUrl are stored so they can be publicly accessed
+// Guesses are stored so they can be used by functions
 const state = {
-  guesses: [],
-  photoUrl: null,
+  guesses: []
 };
 
 // Turns a guess into readable text of where it is (town, country)
@@ -86,23 +85,27 @@ function showResult(data, file) {
   }
 
   // Shows the user's photo (styles.css draws the bright square over it)
-  if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-  state.photoUrl = URL.createObjectURL(file);
-  $("orig").src = state.photoUrl;
+  URL.revokeObjectURL($("orig").src);
+  $("orig").src = URL.createObjectURL(file);
 
   state.guesses = data.top;
   const best = data.guess;
   $("best").textContent = `Near ${placeName(best)}`;
   $("best-detail").textContent = `${(100 * best.prob).toFixed(1)}% probability | ${best.lat.toFixed(2)}, ${best.lon.toFixed(2)}`;
 
-  // Making one table row per guess: rank, coordinates, probability bar, percentage, and an empty cell for the distance (filled in later by renderScore)
+  // Making one table row per guess: rank, town and country, probability bar, percentage, and an empty cell for the distance (filled in later by renderScore)
   const tbody = $("top").querySelector("tbody");
   tbody.replaceChildren();
   data.top.forEach((g, i) => {
     const row = tbody.insertRow();
+
+    // Rank
     row.insertCell().textContent = `${i + 1}.`;
-    row.insertCell().textContent = `${placeName(g)}`;
-  
+
+    // Town and Country
+    row.insertCell().textContent = placeName(g);
+
+    // Probability bar
     const barCell = row.insertCell();
     const bar = document.createElement("div");
     bar.className = "bar";
@@ -111,8 +114,13 @@ function showResult(data, file) {
     bar.appendChild(fill);
     barCell.appendChild(bar);
 
-    row.insertCell().textContent = `${(100 * g.prob).toFixed(1)}%`;
-    row.insertCell().className = "dist-col";
+    // Probability percentage
+    const probCell = row.insertCell();
+    probCell.className = "number";
+    probCell.textContent = `${(100 * g.prob).toFixed(1)}%`;
+
+    // Distance column (filled in later by renderScore)
+    row.insertCell().className = "number dist-col";
   });
 
   $("result").hidden = false;
@@ -171,21 +179,10 @@ function renderScore({ distance_km, geoscore }) {
   });
   $("top").classList.add("has-truth");
 
-  // The model's best guess (index 0) is the one that counts as its answer
-  const score = $("score");
-  score.className = "";
-  score.replaceChildren();
-
-  const headline = document.createElement("div");
-  headline.className = "big-top";
-  headline.textContent = `The model's top (#1) guess is ${km(distance_km[0])} off with a GeoScore of ${Math.round(geoscore[0])} / 5000`;
-  score.appendChild(headline);
-
-  if (closest !== 0) {
-    const note = document.createElement("div");
-    note.textContent = `The closest of the five guesses is #${closest + 1}, ${km(distance_km[closest])} off with a GeoScore of ${Math.round(geoscore[closest])} / 5000.`;
-    score.appendChild(note);
-  }
+  // Display the top guess's result, and which guess was closest (only if it wasn't the top one)
+  let text = `The model's top guess is ${km(distance_km[0])} off with a GeoScore of ${Math.round(geoscore[0])} / 5000.`;
+  if (closest !== 0) text += ` Guess #${closest + 1} is the closest.`;
+  showScoreMessage(text, false);
 }
 
 // This function displays a message in the score area, optionally marking it as an error

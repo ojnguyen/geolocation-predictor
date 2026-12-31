@@ -7,14 +7,10 @@
 
   --color-accent: #2ec4b6; /* primary: buttons, probability bars, highlights */
   --color-on-accent: #0d1b2a; /* text drawn on top of the accent color */
-  --color-highlight: #ff9f1c; /* secondary: the best-matching row */
-  --color-highlight-2: #2ec4b6; /* secondary: the comparison between true location and model's top guess */
 
   --color-danger: #ff6b6b; /* error messages */
-  --color-warn: #ffbf69; /* warning text */
-  --color-warn-bg: #3a2f1e; /* warning background */
 
-  --radius: 10px; /* corner rounding shared by boxes and buttons */
+  --radius: 8px; /* corner rounding shared by boxes and buttons */
 }
 
 /* PAGE LAYOOUT */
@@ -30,24 +26,24 @@ body {
 }
 
 main {
-  max-width: 860px;
+  max-width: 880px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 40px 16px;
 }
 
 h1 {
-  font-size: 1.6rem;
-  margin: 0 0 4px;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  margin: 0;
 }
 
 h2 {
-  font-size: 1.1rem;
-  margin: 0 0 4px;
+  font-size: 1rem;
+  margin: 0;
 }
 
 .subtitle {
-  color: var(--color-text-muted);
-  margin: 0 0 20px;
+  margin: 0 0 16px;
 }
 
 .muted { 
@@ -92,9 +88,9 @@ h2 {
 }
 
 /* STATUS LINE AND MESSAGES */
-#status {
-  margin: 16px 0;
-  min-height: 1.5em;
+/* Only takes up space when there is a message */
+#status:not(:empty) {
+  margin-top: 16px;
 }
 
 .error {
@@ -102,7 +98,7 @@ h2 {
 }
 
 .warning {
-  color: var(--color-warn);
+  color: var(--color-text-muted);
 }
 
 /* TWO COLUMNS: photo on the left, guesses on the right */
@@ -179,27 +175,37 @@ table {
 th {
   text-align: left;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
-  padding: 0 8px 4px 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  padding: 8px 0;
 }
 
 td {
-  padding: 4px 8px 4px 0;
-  vertical-align: middle;
+  padding: 8px 8px 8px 0;
+  border-top: 1px solid var(--color-surface);
+}
+
+/* Right-aligned columns, so the digits line up (used in index.html and showResult()) */
+.number {
+  padding-left: 8px;
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .bar {
   width: 80px;
   height: 8px;
   background: var(--color-surface);
-  border-radius: 4px;
+  border-radius: var(--radius);
+  margin-left: auto;
 }
 
 .bar>div {
   height: 100%;
   background: var(--color-accent);
-  border-radius: 4px;
+  border-radius: var(--radius);
 }
 
 .dist-col {
@@ -211,7 +217,7 @@ table.has-truth .dist-col {
 }
 
 tr.closest td {
-  color: var(--color-highlight);
+  color: var(--color-accent);
   font-weight: 600;
 }
 
@@ -220,9 +226,10 @@ tr.closest td {
   margin-top: 40px;
 }
 
-#truth-form {
+#truth-form { 
   display: flex;
   gap: 8px;
+  margin-top: 8px;
 }
 
 #truth {
@@ -232,7 +239,7 @@ tr.closest td {
   color: var(--color-text);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   font: inherit;
 }
 
@@ -246,7 +253,7 @@ button, .button {
   color: var(--color-on-accent);
   background: var(--color-accent);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -257,27 +264,14 @@ button:hover, .button:hover {
 }
 
 #score {
-  margin-top: 12px;
-}
-
-#score .big {
-  color: var(--color-highlight);
-  font-size: 1.2rem;
-  font-weight: 600;
-}
-
-.big-top {
-  color: var(--color-highlight-2);
-  font-size: 1.2rem;
-  font-weight: 600;
-  margin-bottom: 8px;
+  margin-top: 8px;
 }
 
 /* FOOTER */
-.footer {
-  margin-top: 28px;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
+#footer {
+  margin: 40px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-surface);
 }
 
 /* SMALL SCREENS MEDIA QUERY: one column, and no probability bars */

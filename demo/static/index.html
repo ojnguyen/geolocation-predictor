@@ -12,7 +12,7 @@
 <body>
   <main>
     <h1>Geolocation Predictor</h1>
-    <p class="subtitle">Upload a photo of anywhere around the world. The model will predict the location.</p>
+    <p class="subtitle muted">Upload a photo of anywhere around the world. The model will predict the location.</p>
 
     <!-- UPLOAD BOX -->
     <!-- upload() runs when a photo is chosen or dropped here -->
@@ -37,7 +37,6 @@
 
         <!-- RIGHT: the guesses -->
         <div>
-          <h2>Top guess</h2>
           <p id="best"></p>
           <p id="best-detail" class="muted"></p>
 
@@ -45,8 +44,8 @@
             <thead>
               <tr>
                 <th colspan="2">All five guesses</th>
-                <th colspan="2">Probability</th>
-                <th class="dist-col">Off by</th>
+                <th class="number" colspan="2">Probability</th>
+                <th class="number dist-col">Off by</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -66,7 +65,7 @@
     </div>
 
     <!-- Footer -->
-    <p class="footer" id="footer"></p>
+    <p class="muted" id="footer"></p>
   </main>
 </body>
 
